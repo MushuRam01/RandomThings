@@ -1,0 +1,135 @@
+I would keep your five-slide structure and aim for 18 minutes of explanation, leaving two minutes for questions. Slide 4 should carry most of the technical detail. Throughout, distinguish what the authors explicitly report from the mathematics we introduce to explain their approach.
+
+| Slide | Title | Time |
+|---|---|---:|
+| 1 | Motivation: Why use language models for drone navigation? | 2 min |
+| 2 | Background: Perception, language, and planning | 3 min |
+| 3 | Philosophy and operating constraints | 3 min |
+| 4 | Architecture: From observations to flight | 7 min |
+| 5 | Results, limitations, and our extensions | 3 min |
+
+1. Slide 1: Motivation
+
+Put one simple illustration of a drone, a destination, and obstacles beside these points:
+
+- Reach a destination safely in unfamiliar surroundings.
+- Adapt when obstacles or environmental conditions change.
+- Investigate whether visual context and language-based reasoning can support route planning.
+
+Your central question should be: “What useful role can a language model play in a drone navigation system?”
+
+Say that GPS-denied navigation motivates the paper, while its reported evaluation concerns simulated obstacle navigation. This keeps the motivation separate from the demonstrated result.
+
+2. Slide 2: Background
+
+Use a compact table to distinguish the components.
+
+| Component | What it does | Role described in this paper |
+|---|---|---|
+| YOLOv8 | Detects and locates objects within images | Supplies information about visible obstacles |
+| LLM | Processes and generates token sequences | Interprets instructions and generates structured outputs |
+| VLM | Processes images together with text | Uses visual maps and instructions to propose routes |
+| RRT | Searches free space for a feasible route | Calculates example waypoint routes |
+| Flight controller | Converts a trajectory into movement commands | Makes the drone follow the processed route |
+
+Below this, list the named models: Gemini 2, ChatGPT-4, Claude 3.5, and Grok 3.
+
+Your qualification: “The authors name several models, but do not provide separate performance results or clearly identify which produced the final reported numbers.”
+
+Explain that detecting an object in an image does not automatically determine its three-dimensional position. Depth information and coordinate conversion are also needed.
+
+3. Slide 3: Philosophy and operating constraints
+
+Lead with the philosophy: “Combine learned perception and planning with conventional trajectory processing and flight control.”
+
+Put the intended division of labour on the slide:
+
+- Perception: identify the surroundings.
+- Planning: propose intermediate positions.
+- Execution: follow the resulting trajectory.
+
+Then state the operating assumptions:
+
+- The user supplies start and goal positions.
+- Visual observations must provide usable obstacle information.
+- Routes require obstacle clearance.
+- Moving obstacles require timely observations and replanning.
+- Remote model calls require communication and sufficiently low delay.
+
+Distinguish intended requirements from demonstrated guarantees. The paper does not establish a reliable replanning frequency or end-to-end latency.
+
+Finish with why the approach might work: examples and training routes can teach useful output patterns, while visual context supplies information relevant to the current scene. However, learned predictions still require geometric validation.
+
+4. Slide 4: Architecture and mathematical walkthrough
+
+Use Figure 3 from the paper as the visual anchor, with enough space to annotate it. Explain the architecture first, then derive three mathematical pieces by hand.
+
+First: Define the planning task.
+
+Write
+\[
+W=(w_0,\ldots,w_K),\qquad w_0=s,\quad w_K=g.
+\]
+
+Then introduce route length:
+\[
+L(W)=\sum_{i=0}^{K-1}\|w_{i+1}-w_i\|_2.
+\]
+
+Explain that a short route is useful only if every connecting segment maintains obstacle clearance. Draw two safe endpoints whose connecting segment crosses an obstacle.
+
+Your statement: “This is a mathematical reconstruction of the intended task; the paper does not explicitly optimize this objective.”
+
+Second: Explain the learned planner.
+
+Write
+\[
+C=(s,g,V,I),\qquad p_\theta(W\mid C).
+\]
+
+Explain each input, then describe RRT-generated routes as the apparent supervision source. For a target route encoded as tokens, write:
+\[
+\mathcal L_{\mathrm{CE}}
+=
+-\sum_j\log p_\theta(y_j^*\mid y_{<j}^*,C).
+\]
+
+Explain the loss in words: the model learns to assign higher probability to the target output sequence. Mention the reported 105 epochs and training loss of approximately 0.15 around epoch 65.
+
+Your key observation: “Matching target tokens is different from directly optimizing flight safety or path length.”
+
+Third: Explain route processing.
+
+Write
+\[
+q(\alpha)=(1-\alpha)w_i+\alpha w_{i+1}.
+\]
+
+Show how interpolation inserts intermediate points between adjacent waypoints. Mention the reported 0.1-metre spacing, followed by trajectory publication through ROS and execution by the controller.
+
+Your final qualification: “Interpolation increases point density; it does not independently guarantee collision avoidance or physically feasible turns.”
+
+5. Slide 5: Metrics, limitations, and direct extensions
+
+Use the upper half for the reported results:
+
+| Environment | Success rate | Completion time |
+|---|---:|---:|
+| Simple | 95% | 65.7 s |
+| Moderate | 92% | 65.4 s |
+| Complex | 91.5% | 69.2 s |
+| Dynamic | 89% | 72.0 s |
+
+Label these as reported success rates. The figure also calls these values “efficiency,” without clearly defining a separate efficiency measure.
+
+Use the lower half for three direct limitation-to-extension pairs:
+
+| Limitation we identified | Extension we propose |
+|---|---|
+| No comparison isolating the LLM’s contribution | Compare conventional planning, LLM planning, and their combination on identical maps |
+| Generated routes lack demonstrated safety guarantees | Validate every segment and use a conventional planner when validation fails |
+| Trial counts, model identity, and timing details are missing | Report reproducible configurations, repeated trials, uncertainty, and planning latency |
+
+Verbally mention the inconsistent clearance values of 2 metres and 1.2 metres. Also note that reinforcement learning is an author-proposed future direction, while controlled comparisons and explicit safety validation are our proposed priorities.
+
+Close with: “The architecture offers a plausible way to combine visual understanding with navigation, but the experiments do not establish whether the language model adds value beyond conventional planning.”

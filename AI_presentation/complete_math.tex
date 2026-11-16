@@ -1,0 +1,596 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,amsmath,amssymb,mathtools,booktabs,longtable,array,enumitem}
+\usepackage[margin=23mm]{geometry}
+\usepackage{xcolor,graphicx}
+\usepackage[colorlinks=true,linkcolor=teal,urlcolor=teal]{hyperref}
+\definecolor{teal}{HTML}{007F83}
+\usepackage{fancyhdr}
+\pagestyle{fancy}\fancyhf{}\fancyhead[L]{LLM-guided drone navigation: lecturer notes}\fancyfoot[C]{\thepage}
+\setlength{\headheight}{14pt}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5pt}
+\setlist{itemsep=2pt,topsep=3pt}
+\newcommand{\R}{\mathbb R}
+\newcommand{\norm}[1]{\left\lVert#1\right\rVert_2}
+\newcommand{\reported}[1]{\par\textcolor{teal}{\textbf{Paper reports (#1).}} }
+\newcommand{\reconstruction}{\par\textcolor{teal}{\textbf{Explanatory reconstruction.}} }
+\newcommand{\extension}{\par\textcolor{teal}{\textbf{Our proposed extension.}} }
+\newcommand{\say}[1]{\par\textbf{Say:} \emph{#1}\par}
+\title{Lecturer Notes and Mathematical Walkthrough\\\large Goal-Oriented Intelligence Path Planning for LLMs Based Drone in Adversarial Conditions}
+\author{Presentation companion to the supplied paper by Muhammad Sohail Farooq et al.}
+\date{Prepared for the five-slide presentation}
+\begin{document}
+\maketitle
+\textbf{Purpose.} This document is the reference to keep beside you during the talk. It includes the speaking sequence, background concepts, mathematical derivations, worked examples, evidence limits, and likely questions. The companion slides are in \texttt{bemer/presentation.tex}.
+
+\textbf{Evidence rule.} The supplied paper gives a high-level pipeline, one input-composition expression, and a small simulation-results table. It does \emph{not} provide enough detail to recover a unique complete mathematical implementation. Consequently, the equations below are a complete \emph{explanatory model of the described pipeline}, with missing implementation details identified explicitly. They must not be attributed to the authors as their implemented equations. In particular, no specific transformer, camera calibration, collision checker, controller, optimizer, adapter method, or latency budget can be recovered from the paper.
+
+All paper page references use the seven-page supplied PDF, counting its first page as page 1. No independent replication or external literature review is claimed.
+\tableofcontents
+\newpage
+
+\section{Talk map and rapid reference}
+\begin{tabular}{@{}p{.08\linewidth}p{.54\linewidth}p{.24\linewidth}@{}}
+\toprule Slide & Teaching purpose & Time / elapsed\\\midrule
+1 & Why consider language models? & 2 min / 0--2\\
+2 & Separate perception, language, planning, control & 3 min / 2--5\\
+3 & Division of labour and operating assumptions & 3 min / 5--8\\
+4 & Architecture and three mathematical pieces & 7 min / 8--15\\
+5 & Evidence, limitations, proposed extensions & 3 min / 15--18\\
+\bottomrule
+\end{tabular}
+Reserve the remaining two minutes of a 20-minute slot for questions. Slide 4 has four successive views in the PDF, so the deck contains an unnumbered cover credited to Aarush Ram Anandh and five numbered content slides across nine PDF pages. Advance through these views while teaching; they are not additional topics.
+
+\textbf{Slide 4 timing:} original architecture figure, 1.5 min; task and clearance, 2 min; learned planner and cross-entropy, 2 min; interpolation and execution, 1.5 min. Deeper derivations in this document are for preparation and questions, rather than all being delivered during seven minutes.
+
+\textbf{Three equations to derive live:}
+\[
+L(W)=\sum_{i=0}^{K-1}\norm{w_{i+1}-w_i},\qquad
+\mathcal L_{\rm CE}=-\sum_j\log p_\theta(y_j^*\mid y_{<j}^*,C),
+\]
+\[
+q(\alpha)=(1-\alpha)w_i+\alpha w_{i+1}.
+\]
+\textbf{Three cautions to remember:} token accuracy is not geometric safety; interpolation is not dynamic smoothing; simulation success is not proof of the language model's contribution.
+
+\subsection{Notation}
+\begin{longtable}{@{}p{.20\linewidth}p{.73\linewidth}@{}}
+\toprule Symbol & Meaning\\\midrule\endhead
+$d$ & Spatial dimension, usually 2 for a map or 3 for flight\\
+$s,g\in\R^d$ & Start and goal in a common coordinate frame\\
+$w_i,W$ & Waypoint $i$ and sequence $(w_0,\ldots,w_K)$\\
+$\mathcal O,\mathcal O(t)$ & Static or time-dependent occupied obstacle set\\
+$r,\delta$ & Effective drone radius and extra safety margin, in metres\\
+$V,I,C$ & Visual context, instruction text, and combined planning context\\
+$y_j,y_{<j}$ & Output token at position $j$ and preceding output tokens\\
+$\theta$ & Model parameters; exact trainable subset is unspecified\\
+$D(u,v),K_c$ & Depth at pixel $(u,v)$ and camera intrinsic matrix\\
+$R_{wc},t_{wc}$ & Camera-to-world rotation and translation\\
+$h,\ell_i,n_i$ & Desired interpolation spacing, segment length, subdivision count\\
+$q(t),x(t),u(t)$ & Desired position, system state, and control input\\
+$N,S$ & Number of trials and number of successful trials\\
+\bottomrule
+\end{longtable}
+Avoid confusing $K_c$ (camera matrix) with $K$ (number of route segments), or the instruction $I$ with an image.
+
+\section{Slide 1: motivation and scope}
+\say{The drone receives a destination. It must find a route that avoids obstacles, and it may have to revise that route when the scene changes. The question is what useful role a language model can play in that process.}
+
+A navigation system must answer several different questions: Where am I? What occupies the surrounding space? Where should I move next? How do I make the motors follow that decision? An LLM may help with instructions and route proposals, but those capabilities do not automatically solve state estimation or motor control.
+
+\reported{pp. 1--3, Introduction and related work}
+The motivation includes unfamiliar surroundings, GPS denial, emergency response, and changing environments. The paper discusses cameras, depth, LiDAR, GPS, and IMU in its background system description. That discussion does not establish that every sensor is part of the evaluated implementation.
+
+\reported{p. 5, Section IV}
+The evaluation is described as simulation. Claims elsewhere about real-world applicability should be presented as motivation or aspiration rather than a documented real-flight experiment.
+
+\textbf{Meaning of ``adversarial''.} In the experiments, difficulty is associated with obstacle layouts and moving obstacles. The paper does not define a strategic adversary, threat model, adversarial perturbation budget, GPS-jamming experiment, or a minimax objective. Do not teach the title as evidence of formal adversarial robustness.
+
+\textbf{GPS-denied does not mean position-free.} Start and goal coordinates and map-aligned obstacle positions still require a coordinate system and a pose estimate. Visual odometry, inertial estimation, or another localization method would normally supply that information, but the implemented localization solution is not specified here.
+
+\textbf{Transition:} ``To understand the proposed combination, we first need to separate the jobs of its components.''
+
+\section{Slide 2: background concepts}
+\subsection{Object detection versus geometric perception}
+An image detector can return a list such as
+\[
+\mathcal D=\{(b_k,c_k,\rho_k)\}_{k=1}^M,
+\quad b_k=(u_k,v_k,a_k,b_k^{\rm height}),
+\]
+where a box has image position, width and height, $c_k$ is a class label, and $\rho_k$ is a confidence score. These are image coordinates; they are not automatically obstacle coordinates in metres. Confidence is not a calibrated collision probability.
+
+\reported{pp. 4--5}
+YOLOv8 is named as the visual encoder for obstacle detection; RGB and depth images are mentioned. The specific YOLO variant, training data, thresholds, depth fusion, and obstacle geometry construction are not reported. Calling YOLOv8 a ``vision encoder'' in the paper does not establish a particular connection between its internal features and an LLM's token embeddings.
+
+\subsection{LLM versus VLM}
+An LLM predicts tokens conditioned on context. A VLM conditions language outputs on visual inputs as well as text. A multimodal system may use image embeddings, detector outputs serialized into text, or both. The paper discusses visual maps and structured obstacle information without specifying the exact interface.
+
+\reported{p. 4}
+The text names Gemini 2, ChatGPT-4, Claude 3.5 and ``Gork 3'' (shown as Grok on our slides). It does not give a controlled result for each, exact versions or checkpoints, or a clear identity for the model underlying the final table. Avoid claiming that all four were fine-tuned, or that a named model was the best.
+
+\subsection{RRT and the flight controller}
+RRT stands for rapidly exploring random tree. It grows a tree of feasible connections through free space. Its route can be used as a target sequence for learning. A flight controller instead makes an actual vehicle track a reference; it does not serve the same role as a high-level route generator.
+
+\say{YOLO tells us what appears in the image; geometric processing must tell us where it is. A planner proposes where to go. The controller makes the vehicle move.}
+
+\section{Slide 3: philosophy and operating assumptions}
+The intended design is hierarchical: learned visual interpretation and route generation feed conventional route processing and control. This separation makes the proposal understandable without claiming that the language model directly operates the motors.
+
+\begin{enumerate}
+\item Start, goal, obstacles, and route outputs must use compatible frames and units.
+\item The perception stage must detect enough of the relevant geometry, including unlabelled surfaces if they can cause collisions.
+\item Route clearance applies along every segment, and must account for the drone's size.
+\item A moving obstacle requires time-dependent reasoning or sufficiently timely replanning.
+\item A remote model requires communication, valid responses, and an operational policy while waiting.
+\end{enumerate}
+These are engineering requirements of the proposed use, not guarantees demonstrated by the authors.
+
+\textbf{Why examples could help.} Example routes provide the model with a structured output pattern and relationships between scene descriptions and routes. Fine-tuning can make such outputs more probable. Neither few-shot prompting nor fine-tuning inherently enforces Euclidean geometry or free-space constraints.
+
+\textbf{Transition:} ``Now follow one observation through Figure 3, from the camera to the executed trajectory.''
+
+\section{Slide 4A: read the architecture before deriving it}
+\begin{center}
+\includegraphics[width=.94\linewidth,trim=45 399 46 69,clip]{bemer/assets/paper-page-4.pdf}
+\end{center}
+\textit{Original Figure 3, supplied paper p. 4; extracted without redrawing its claims.}
+
+\subsection{Map each arrow to a computational operation}
+\begin{enumerate}
+\item \textbf{Text input.} A user supplies start, goal, task instructions and attached maps. The figure gives an illustrative coordinate prompt; no universal coordinate convention is specified.
+\item \textbf{Video input.} The drone camera feeds an edge computer running YOLOv8. The resulting ``vision description'' is passed to an ``LLM Controller''.
+\item \textbf{Context assembly.} Instructions and visual context become a request to a remote model. The figure's LLM Controller should not be equated with the low-level flight controller.
+\item \textbf{Remote inference / adaptation.} The figure names remote services and marks ``Prompt \& Fine tune''. These are distinct operations: prompting conditions inference; fine-tuning changes trainable parameters. Their scheduling and exact model assignment are unclear.
+\item \textbf{Response processing.} A response handler receives text or structured output, a parser extracts waypoints, and path refinement prepares a route.
+\item \textbf{Execution.} The final trajectory is published through ROS to the drone's motion controller. Subsequent video can provide new context, but no precise closed-loop update law or frequency is reported.
+\end{enumerate}
+
+\reported{p. 4, Section III; p. 5, Section IV}
+The prose also describes an initial LLM stage followed by a VLM stage, three few-shot map examples, fine-tuning, and Hugging Face server queries. Figure 3 presents a more aggregated remote-model block. The safest explanation is the shared high-level pipeline above; the exact number of models and order of calls cannot be reconstructed uniquely.
+
+\subsection{A compact functional description}
+\reconstruction
+For observation $o_t$, estimated pose $\hat x_t$, and task instruction $I$, a possible factorization is
+\begin{align}
+ z_t&=f_{\rm det}(o_t),\\
+ \hat{\mathcal O}_t&=f_{\rm geom}(z_t,D_t,\hat x_t),\\
+ C_t&=\operatorname{assemble}(s_t,g,V_t,I),\\
+ y_t&\sim p_\theta(\,\cdot\mid C_t),\\
+ \hat W_t&=\operatorname{parse}(y_t),\\
+ q_t&=\operatorname{process}(\hat W_t),\\
+ u_t&=\pi(\hat x_t,q_t).
+\end{align}
+This notation exposes the interface requirements. It does not assert that an explicit obstacle set $\hat{\mathcal O}_t$ or a particular controller $\pi$ was implemented. A validation stage is proposed later as an extension.
+
+\section{Mathematical background: pixels to world geometry}
+\reconstruction
+This is the missing geometric bridge needed to explain why a detection box alone is insufficient. Assume a calibrated pinhole camera and a depth measurement $z$ along its optical axis. With focal lengths $f_x,f_y$ and principal point $c_x,c_y$,
+\[
+K_c=\begin{bmatrix}f_x&0&c_x\\0&f_y&c_y\\0&0&1\end{bmatrix},
+\qquad
+p_c=zK_c^{-1}\begin{bmatrix}u\\v\\1\end{bmatrix}
+=\begin{bmatrix}(u-c_x)z/f_x\\(v-c_y)z/f_y\\z\end{bmatrix}.
+\]
+\textbf{Derivation.} Perspective projection gives $u=f_x X_c/Z_c+c_x$ and $v=f_yY_c/Z_c+c_y$. Substitute $Z_c=z$ and solve for $X_c,Y_c$. If a depth sensor gives radial range rather than optical-axis depth, this formula requires conversion first.
+
+Transform to a common world frame:
+\[
+p_w=R_{wc}p_c+t_{wc},\qquad R_{wc}^{\mathsf T}R_{wc}=I_3,\quad\det R_{wc}=1.
+\]
+A camera mounted on a moving drone needs both the camera-to-body extrinsic transform and the body's current world pose. Homogeneous transforms compose these:
+\[
+T_{wc}=T_{wb}T_{bc},\qquad
+T=\begin{bmatrix}R&t\\0&1\end{bmatrix}.
+\]
+
+\textbf{Worked example.} If $u=420,c_x=320,f_x=500,z=5$ m, then $X_c=(100)(5)/500=1$ m. If $v=c_y$, then $p_c=(1,0,5)$ m. This is a single visible surface point, not the full size of an obstacle. Depth points, segmentation, occupancy construction or another geometric representation would be needed to model extent.
+
+\textbf{Uncertainty.} With $p_w=f(\xi)$ for uncertain measurements and pose $\xi$, first-order covariance propagation is
+\[
+\Sigma_p\approx J_f\Sigma_\xi J_f^{\mathsf T},\qquad J_f=\frac{\partial f}{\partial\xi}.
+\]
+A larger margin can compensate for bounded errors, but covariance alone does not supply a hard bound. The paper supplies neither this uncertainty model nor a calibration procedure. Do not derive a numeric safety margin from absent sensor specifications.
+
+\section{Slide 4B: formulate the geometric planning problem}
+\reconstruction
+Let $\mathcal X\subseteq\R^d$ denote the workspace and $\mathcal O\subset\mathcal X$ the occupied set. Represent the drone conservatively by a ball of radius $r$ and add an extra margin $\delta\geq0$. With Minkowski sum $\oplus$,
+\[
+\mathcal O^+=\mathcal O\oplus B_{r+\delta},\qquad
+\mathcal X_{\rm free}=\mathcal X\setminus\mathcal O^+.
+\]
+A point in $\mathcal X_{\rm free}$ can be occupied by the drone's centre with the chosen clearance under these assumptions. A non-spherical vehicle may require an orientation-dependent configuration space; the ball is a teaching simplification.
+
+Choose waypoints
+\[
+W=(w_0,\ldots,w_K),\quad w_0=s,\quad w_K=g,
+\quad L(W)=\sum_{i=0}^{K-1}\norm{w_{i+1}-w_i}.
+\]
+The explanatory optimization problem is
+\begin{align}
+\min_{K,W}\quad&L(W)\\
+\text{subject to}\quad&w_0=s,\; w_K=g,\\
+&q_i(\alpha)=(1-\alpha)w_i+\alpha w_{i+1}\in\mathcal X_{\rm free},
+\quad\forall i,\ \forall\alpha\in[0,1].
+\end{align}
+Equivalently, for workspace-contained segments, require
+\[
+\operatorname{dist}([w_i,w_{i+1}],\mathcal O)\geq r+\delta.
+\]
+Boundary contact conventions can use strict inequality or an additional numerical tolerance. The paper's ambiguous clearance values do not state whether clearance is measured from the drone centre or body boundary. Do not silently equate either quoted value with $\delta$.
+
+\subsection{Why endpoint checks fail}
+Let $s=(0,0)$, $g=(4,0)$ and let the obstacle be a disk with centre $c=(2,0)$ and radius $0.5$ m. Both endpoints lie outside the disk, but
+\[
+q(1/2)=\tfrac12s+\tfrac12g=(2,0)=c
+\]
+passes through its centre. Adding points along that same straight line does not change the collision.
+
+\subsection{Derive an exact point-to-segment test for a spherical obstacle}
+For segment endpoints $a,b$ with $v=b-a\neq0$, minimize
+\[
+F(\alpha)=\norm{a+\alpha v-c}^2,\quad0\leq\alpha\leq1.
+\]
+Setting $F'(\alpha)=2v^{\mathsf T}(a+\alpha v-c)=0$ gives
+\[
+\alpha_0=\frac{(c-a)^{\mathsf T}v}{v^{\mathsf T}v},\quad
+\alpha^*=\min(1,\max(0,\alpha_0)),\quad
+ d_{\min}=\norm{a+\alpha^*v-c}.
+\]
+For obstacle radius $R$, accept the segment if $d_{\min}\geq R+r+\delta$ under the chosen contact convention. When $a=b$, use $\norm{a-c}$ directly.
+
+\textbf{Worked detour.} Around the same obstacle, take
+\[
+W=((0,0),(1,1.5),(3,1.5),(4,0)).
+\]
+Then $L(W)=2\sqrt{1^2+1.5^2}+2\approx5.606$ m rather than the colliding direct route's 4 m. The closest point on the first segment to $(2,0)$ has $\alpha^*=2/3.25\approx0.6154$ and distance $\sqrt{36/13}\approx1.664$ m; the middle segment has distance $1.5$ m. By symmetry the last has distance $1.664$ m. Thus the route's minimum centre-to-centre obstacle distance is $1.5$ m. If $R=0.5,r=0.2,\delta=0.3$, the threshold is $1.0$ m and all three segments pass the illustrative test. These numbers are teaching examples, not experimental settings from the paper.
+
+\say{A short route is useful only after we establish that its complete connecting segments are safe. The paper does not explicitly solve the optimization problem written here.}
+
+\section{How RRT could supply route examples}
+\reported{p. 5, Section IV}
+Waypoint routes are calculated with an RRT planner. Section III describes a synthetic dataset containing starts, goals and obstacle positions. Together these suggest RRT-generated routes as supervision, but dataset size, split and exact construction are absent.
+
+\reconstruction
+A standard geometric RRT iteration has the following form:
+\begin{enumerate}
+\item Sample $x_{\rm rand}$ in the workspace, optionally with a goal bias.
+\item Find $x_{\rm near}=\arg\min_{x\in\mathcal T}\norm{x-x_{\rm rand}}$.
+\item Steer a bounded distance $\eta$ toward the sample:
+\[
+x_{\rm new}=x_{\rm near}+\min\!\left(1,\frac{\eta}{\norm{x_{\rm rand}-x_{\rm near}}}\right)(x_{\rm rand}-x_{\rm near}).
+\]
+Skip the iteration if the denominator is zero.
+\item If the whole connecting segment is collision-free, add the vertex and parent edge.
+\item Connect to the goal when feasible and recover the route by following parents.
+\end{enumerate}
+A geometric RRT searches configuration space; it does not automatically impose flight dynamics. Ordinary RRT produces feasible routes under its checking assumptions, and should not be described as guaranteeing shortest paths. The paper uses ``best shortest paths'' language without establishing an optimality result or specifying RRT*, rewiring, shortcutting, termination, or sampling settings.
+
+A possible training dataset is
+\[
+\mathcal D=\{(C^{(n)},W^{*(n)})\}_{n=1}^N,
+\qquad C^{(n)}=(s^{(n)},g^{(n)},V^{(n)},I^{(n)}).
+\]
+The asterisk marks the selected target route; it does not prove that route is globally optimal. A learner trained on a planner's outputs may inherit its biases and limitations.
+
+\section{Slide 4C: conditional sequence modelling}
+\subsection{Assembling the context}
+\reported{p. 4, expression (1)}
+The input is described as starting point with goal coordinates, plus visual input (map), plus instruction. The plus signs describe input composition rather than numerical addition. We write this as
+\[
+C=(s,g,V,I).
+\]
+The paper does not specify coordinate normalization, map resolution, tokenization, waypoint schema, or how the visual input becomes model context.
+
+\reconstruction
+An illustrative output is a serialized route such as
+\begin{quote}\ttfamily
+\{``waypoints'': [[0, 0], [1, 1.5], [3, 1.5], [4, 0]]\}
+\end{quote}
+A coordinate can occupy several tokens, and punctuation also consumes tokens. $p_\theta(W\mid C)$ is shorthand for the probability of an encoding of $W$; it is not a specified continuous probability density on physical paths.
+
+\subsection{Autoregressive factorization}
+For output tokens $y=(y_1,\ldots,y_T)$ including a termination token,
+\[
+p_\theta(y\mid C)=\prod_{j=1}^T p_\theta(y_j\mid y_{<j},C).
+\]
+This is the chain rule of probability applied to a generated sequence. At inference, decoding selects or samples each next token from the distribution conditioned on the already generated prefix. The paper does not specify greedy decoding, beam search, temperature, constrained decoding or retry behavior.
+
+\subsection{Transformer intuition, with an explicit evidence boundary}
+\reconstruction
+For readers who need to explain how a typical transformer relates context tokens, let $H\in\R^{n\times d_h}$ contain hidden states. A single attention head computes
+\[
+Q=HW_Q,\quad K_a=HW_K,\quad V_a=HW_V,
+\qquad A=\operatorname{softmax}\!\left(\frac{QK_a^{\mathsf T}}{\sqrt{d_k}}+M\right)V_a.
+\]
+Rows of $Q$ pose queries, rows of $K_a$ provide keys, and $V_a$ provides values. The softmax converts each row of scores into weights. In a decoder, the causal mask $M$ prevents attention to later output tokens; permitted positions have mask value zero and forbidden positions effectively $-\infty$. Multiple heads, residual connections, normalization and feed-forward layers are normally added. An output projection yields vocabulary logits $z_j$, with
+\[
+p_\theta(y_j=v\mid y_{<j},C)=\frac{\exp z_{j,v}}{\sum_{v'}\exp z_{j,v'}}.
+\]
+Image features could enter through visual embeddings or cross-attention; structured detections could instead be encoded as text. This is generic transformer background, \emph{not a recovered description of the paper's model}. No layer count, embedding dimension, attention configuration, or vision-language connector is supplied.
+
+\subsection{Derive the cross-entropy training loss}
+\reported{p. 5}
+Cross-entropy is used to monitor training; 105 epochs are reported, and training loss is approximately 0.15 around epoch 65. The reduction convention, validation loss and model checkpoint are not given.
+
+\reconstruction
+For a ground-truth token sequence $y^*$, maximizing its conditional likelihood is equivalent to minimizing its negative log likelihood:
+\begin{align}
+\mathcal L_{\rm CE}(\theta)
+&=-\log p_\theta(y^*\mid C)\\
+&=-\log\prod_{j=1}^T p_\theta(y_j^*\mid y_{<j}^*,C)\\
+&=-\sum_{j=1}^T\log p_\theta(y_j^*\mid y_{<j}^*,C).
+\end{align}
+If the target distribution at position $j$ is one-hot, $q_j(v)=\mathbf1[v=y_j^*]$, this is the usual cross-entropy
+\[
+-\sum_j\sum_v q_j(v)\log p_\theta(v\mid y_{<j}^*,C).
+\]
+The vocabulary-logit derivative is
+\[
+\frac{\partial\mathcal L_j}{\partial z_{j,v}}=p_{j,v}-q_j(v),
+\]
+so gradient descent increases the relative logit of the correct token and decreases competing ones. A mean loss divides by the number of unmasked target tokens, whereas the slide uses a sum for clarity.
+
+\textbf{Teacher forcing.} In this reconstructed supervised formulation, the prefix during training is the target prefix $y_{<j}^*$; at inference it is the model's own output. Early mistakes can therefore affect later coordinates. The paper does not document its actual masking or teacher-forcing implementation.
+
+\textbf{Numerical teaching example.} If the target-token probabilities are $0.8,0.5,0.9$, the sequence loss is
+\[
+-\log0.8-\log0.5-\log0.9\approx1.022,
+\]
+and its mean is about $0.341$ nats/token using natural logarithms. If a reported loss of $0.15$ were such a mean, its perplexity would be $e^{0.15}\approx1.162$; the paper does not establish those normalization assumptions. It does \emph{not} mean 85\% accuracy, a 15\% collision probability, or 0.15 metres of error.
+
+\subsection{Prompting, fine-tuning, and frozen parameters}
+\reported{p. 4}
+Three visual example cases are described for few-shot prompting. The paper also mentions frozen pretrained weights with trainable updates, but the wording is insufficient to identify the adaptation method.
+
+\reconstruction
+Prompting changes $C$ while holding $\theta$ fixed. Fine-tuning changes trainable parameters using a dataset. One possible parameter-efficient abstraction is
+\[
+\theta=\theta_0+\Delta\theta_\phi,\qquad
+\phi\leftarrow\phi-\eta\nabla_\phi\mathcal L_{\rm CE},
+\]
+where $\theta_0$ stays fixed. This notation does \emph{not} establish that adapters, LoRA, or any particular optimizer were used. An epoch means a pass through the defined training dataset; the paper does not give the dataset size or batch schedule needed to convert epochs into update counts.
+
+\subsection{Why token loss does not certify navigation quality}
+A geometrically safe route can have a different token sequence from the chosen target. Conversely, one numerically small coordinate error may cross an obstacle boundary. Cross-entropy does not directly evaluate $L(W)$, clearance, control effort, or timing.
+
+\extension
+A proposed route-level score might combine terms such as
+\[
+J(W)=\lambda_L L(W)+\lambda_S\sum_i\norm{w_{i+1}-2w_i+w_{i-1}}^2
++\lambda_C\,\mathrm{CollisionPenalty}(W).
+\]
+Weights must have compatible units or act on normalized terms; a finite penalty is not a hard safety guarantee. This score is our teaching example for a possible extension, not the paper's training objective. Hard rejection of unsafe segments remains a separate option.
+
+\say{The model is trained to make a target sequence more probable. Matching tokens is a different objective from directly optimizing flight safety or route length.}
+
+\section{Slide 4D: response parsing and interpolation}
+\subsection{The waypoint parser is a meaningful interface}
+\reported{p. 4, Figure 3}
+The processing block contains response handling, waypoint parsing, refinement, and publication via ROS. The actual output schema and error-handling logic are unspecified.
+
+\extension
+An implementable parser should check syntax, finite numeric values, dimension, units, frame, map bounds, endpoint agreement and route size. For example, use
+\[
+\norm{\hat w_0-s}\leq\epsilon_s,\qquad
+\norm{\hat w_K-g}\leq\epsilon_g.
+\]
+A syntactically valid sequence still needs geometric checking. If start and goal are inserted after parsing, the new connecting segments must also be checked.
+
+\subsection{Derive linear interpolation}
+\reconstruction
+For adjacent waypoints $a=w_i,b=w_{i+1}$, constant movement along the straight segment gives
+\[
+q_i(\alpha)=a+\alpha(b-a)=(1-\alpha)a+\alpha b,\quad0\leq\alpha\leq1.
+\]
+It satisfies $q_i(0)=a$ and $q_i(1)=b$. Let $\ell_i=\norm{b-a}$ and choose maximum spacing $h=0.1$ m. A convenient implementation is
+\[
+n_i=\max\left(1,\left\lceil\frac{\ell_i}{h}\right\rceil\right),\quad
+\alpha_k=\frac{k}{n_i},\quad q_{i,k}=q_i(\alpha_k),\quad k=0,\ldots,n_i.
+\]
+For nonzero segments, consecutive samples have distance $\ell_i/n_i\leq h$. At segment boundaries, retain a shared endpoint only once. Remove duplicate waypoints before processing where possible. After doing so, the total sample count is $1+\sum_i n_i$.
+
+\textbf{Worked example.} For $a=(0,0)$, $b=(0.3,0.4)$, $\ell=0.5$ m and $n=5$. The samples are
+\[
+(0,0),(0.06,0.08),(0.12,0.16),(0.18,0.24),(0.24,0.32),(0.3,0.4).
+\]
+Each displacement has length $\sqrt{0.06^2+0.08^2}=0.1$ m. The points lie on exactly the original segment. For $\ell=0.53$ m, $n=6$ produces spacing about $0.0883$ m, illustrating ``at most 0.1 m'' rather than an exactly equal step plus a remainder. The paper does not specify its rounding rule.
+
+\reported{p. 4}
+The text describes Euclidean interpolation at 0.1-metre spacing and refers to route smoothing and physical practicality. Mathematically, the operation above densifies a polyline. It does not round corners or change the polyline's occupied geometry.
+
+\subsection{Why more samples do not prove continuous safety}
+If only sampled points are checked, a thin obstacle may lie between them. For a static obstacle set, distance to the set is 1-Lipschitz:
+\[
+|\operatorname{dist}(x,\mathcal O)-\operatorname{dist}(y,\mathcal O)|\leq\norm{x-y}.
+\]
+If samples on a straight segment are no farther than $h$ apart, every point of that segment is within $h/2$ of a sample. Thus sampled centre clearance at least $r+\delta+h/2$ is a sufficient geometric condition for continuous centre clearance $r+\delta$, assuming exact distances and static geometry. This is a derived sufficient condition, not a checker described in the paper, and not a guarantee about unobserved obstacles.
+
+\subsection{Route versus timed trajectory}
+A path is geometry; a trajectory assigns geometry to time. If a segment takes $\Delta t_i>0$,
+\[
+q_i(t)=w_i+\frac{t-t_i}{\Delta t_i}(w_{i+1}-w_i),\quad
+\dot q_i(t)=\frac{w_{i+1}-w_i}{\Delta t_i},\quad
+ t_i\leq t\leq t_i+\Delta t_i.
+\]
+A speed bound requires $\Delta t_i\geq\ell_i/v_{\max}$. Constant-speed segments generally have different velocity vectors at a corner, implying an instantaneous velocity change and unbounded ideal acceleration. Increasing sample density does not resolve that problem.
+
+A practical trajectory would satisfy, for example,
+\[
+\norm{\dot q(t)}\leq v_{\max},\qquad
+\norm{\ddot q(t)}\leq a_{\max},
+\]
+possibly also jerk, attitude and thrust bounds. Stopping at corners with acceleration-limited timing or using a smooth geometric curve are possible engineering choices. A smoothed curve may cut closer to obstacles and must be validated again. None of those choices is specified in the paper.
+
+\section{Execution and closed-loop control: what the slide leaves implicit}
+\reconstruction
+A general control system can be written
+\[
+\dot x=f(x,u),\qquad u=\pi(\hat x,q,\dot q,\ddot q).
+\]
+For teaching only, a translational double-integrator approximation is
+\[
+\dot p=v,\qquad \dot v=a_{\rm cmd},
+\]
+with a reference-tracking law
+\[
+e_p=q-p,\quad e_v=\dot q-v,\qquad
+ a_{\rm cmd}=\ddot q+K_pe_p+K_ve_v.
+\]
+Substitution yields $\ddot e_p+K_v\dot e_p+K_pe_p=0$. Positive scalar gains in each decoupled axis give a familiar stable second-order tracking equation under this ideal model. Real drones have attitude dynamics, thrust limits, state-estimation error and disturbances; this derivation is not a proof for the actual system.
+
+For a simplified quadrotor with body-to-world rotation $R$, total thrust $f_T$ along body axis $e_3$, and upward world axis $e_3$,
+\[
+m\ddot p=f_TR e_3-mg e_3+d,
+\qquad \dot R=R\widehat\omega.
+\]
+An inner controller must realize the desired thrust direction and magnitude. ROS transports messages; it does not by itself specify the message type, control law, tracking accuracy or safety behavior. The authors give no flight-controller gains or dynamics from which those can be calculated.
+
+\textbf{Tracking-aware clearance.} If the centre tracking error is bounded by $\epsilon$, then using $r+\delta+\epsilon$ rather than $r+\delta$ in route checking can preserve the target geometric margin under that bound. No such bound is measured in the paper.
+
+\section{Dynamic obstacles, remote latency and replanning}
+\reconstruction
+For occupied geometry $\mathcal O(t)$, safe flight requires
+\[
+\operatorname{dist}(q(t),\mathcal O(t))\geq r+\delta\quad\text{for all relevant }t.
+\]
+A route safe on a snapshot can fail this condition later. Obstacles can move into the route while a remote model is generating its answer.
+
+Break one planning-cycle latency into
+\[
+\tau=\tau_{\rm capture}+\tau_{\rm perceive}+\tau_{\rm upload}
++\tau_{\rm infer}+\tau_{\rm download}+\tau_{\rm parse}+\tau_{\rm validate}.
+\]
+This is a proposed accounting scheme. The paper reports neither these components nor a measured end-to-end latency or reliable replanning frequency. Mission completion time is not a substitute for inference latency.
+
+If a conservative closing-speed bound is $v_{\rm rel}$, obstacle-relative separation can decrease by up to $v_{\rm rel}\tau$ during the delay. Including braking from speed $v$ under available deceleration $a_b>0$ gives the illustrative distance budget
+\[
+d_{\rm reserve}\geq v_{\rm rel}\tau+\frac{v^2}{2a_b}+\epsilon_{\rm geom}.
+\]
+This simplification assumes the speed and braking bounds are valid and omits additional moving-obstacle behavior during braking unless included in a larger reserve. It is an engineering intuition, not a general safety certificate.
+
+\textbf{Worked latency example.} If $v_{\rm rel}=2$ m/s and $\tau=0.8$ s, delay alone consumes 1.6 m of separation. These illustrative values show why reported fixed clearance cannot establish safety without timing and motion information.
+
+\extension
+A practical hybrid loop could perceive, request a route, parse it, check every segment against updated inflated geometry, time-parameterize it, check it again, and execute a short horizon. When a response is invalid, stale or infeasible, use a conventional planner or a feasible hold/braking maneuver. Such a fallback requires its own verified operating conditions; it is not automatically safe merely because it is conventional.
+
+\section{Slide 5: results and what can be inferred}
+\reported{p. 5, Table I; visually checked against the source PDF}
+\begin{center}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Environment & Obstacles & Completion time & Success & Moving obstacles\\\midrule
+Simple & 8--10 & 65.7 s & 95.0\% & 3\\
+Moderate & 10--12 & 65.4 s & 92.0\% & 7\\
+Complex & 12--16 & 69.2 s & 91.5\% & 10\\
+Dynamic & 16--20 & 72.0 s & 89.0\% & 12\\\bottomrule
+\end{tabular}
+\end{center}
+The main slide uses only environment, success and time for readability. The table's moving-obstacle column has nonzero entries even for simple, moderate and complex environments; do not tell the audience that only the ``dynamic'' row contains moving obstacles. The distinction between these scenario categories is insufficiently specified.
+
+Figure 4 labels the percentages as ``efficiency'', whereas the table and prose discuss success rates. No separate route-efficiency metric is clearly defined. Present the values as reported success rates and mention the naming inconsistency.
+
+\subsection{Define the metrics we would need}
+\reconstruction
+For $S$ successes out of $N$ trials, empirical success is
+\[
+\hat p=\frac{S}{N},\qquad \mathrm{SuccessRate}=100\hat p\%.
+\]
+A reproducible definition would specify a goal tolerance $\epsilon_g$, timeout $T_{\max}$ and collision criterion. For example, a trial succeeds when it reaches $\norm{p(T)-g}\leq\epsilon_g$ before timeout and remains collision-free. This is a proposed definition; the paper does not provide all those thresholds.
+
+An average completion time could mean
+\[
+\bar T_{\rm success}=\frac1S\sum_{n:\,\mathrm{success}}T_n
+\quad\text{or}\quad
+\bar T_{\rm all}=\frac1N\sum_{n=1}^N T_n.
+\]
+The reported table does not establish whether failed or timed-out trials were included. The raw difference between dynamic and simple time is $72.0-65.7=6.3$ s, about 9.6\% of the simple time. Without uncertainty, paired maps, distance normalization and aggregation rules, this is descriptive rather than causal.
+
+A possible route-efficiency measure would be $\eta_L=L_{\rm reference}/L_{\rm executed}$, but the reference and evaluation rules must be stated. Do not identify this proposed measure with Figure 4's percentages.
+
+\subsection{Trial counts and uncertainty}
+If trials were independent Bernoulli experiments, an approximate standard error would be
+\[
+\operatorname{SE}(\hat p)=\sqrt{\frac{\hat p(1-\hat p)}{N}}.
+\]
+For an illustration only, 95 successes in 100 trials gives an approximate standard error of 0.0218. More appropriate intervals, such as Wilson intervals, can avoid problems near boundaries or with small counts. The actual $N$ is missing, so no actual confidence interval or statistical significance follows from the table. Do not reverse-engineer $N$ from the decimal 91.5\%.
+
+\subsection{Evidence limitations to state plainly}
+\begin{itemize}
+\item No controlled comparison isolates the benefit of the language model versus RRT or another conventional planner.
+\item No separate results identify model versions or rank the named models.
+\item The reported training loss is not a validation score, collision guarantee or route-quality metric.
+\item Trial counts, seeds, train/test split, map distribution and uncertainty are missing.
+\item Timing, hardware, communication, response validity and replanning frequency are insufficiently reported.
+\item The paper mentions 2 m clearance in Section III and 1.2 m in Section IV, without resolving the difference.
+\item Dynamic-obstacle results do not establish robustness against strategic attacks, poor weather or GPS jamming.
+\end{itemize}
+
+\subsection{Direct limitation-to-extension pairs}
+\extension
+\begin{enumerate}
+\item \textbf{Isolate added value.} Compare a conventional planner, an LLM route generator, and a hybrid with validation and fallback on the same held-out maps, start/goal pairs, perception inputs and compute budget. Report both end-to-end outcomes and planner-only outcomes. Use paired seeds and repeated trials where appropriate.
+\item \textbf{Check routes explicitly.} Validate every segment against inflated geometry, then check timing and dynamic feasibility. Recheck any shortcut or smoothing operation. Log the rate of rejected and repaired model outputs as well as final mission success.
+\item \textbf{Make results reproducible.} Report checkpoint, prompts, examples, schema, decoding settings, training split, hardware, trial counts, timeout handling, timing distributions and uncertainty. Track p50/p95 latency rather than only a mean where communication varies.
+\end{enumerate}
+\reported{p. 5}
+Reinforcement learning is suggested as a future direction. That is the authors' suggestion; controlled comparisons and explicit validation are our priorities for extending the evaluation.
+
+\say{The architecture offers a plausible way to combine visual understanding with navigation, but the experiments do not establish whether the language model adds value beyond conventional planning.}
+
+\section{Likely audience questions: concise answers}
+\begin{description}[style=nextline]
+\item[Why use an LLM if RRT already creates routes?]
+Potential benefits include interpreting instructions or proposing routes from rich visual context. This paper does not isolate an improvement over the conventional planner, so that remains a research question.
+\item[Is this imitation learning or reinforcement learning?]
+The description is consistent with supervised learning from generated waypoint examples, alongside few-shot prompting. Reinforcement learning is future work; no reward function or policy-gradient experiment is reported.
+\item[Are the authors using one LLM or two?]
+The prose describes initial LLM and VLM stages, while Figure 3 uses aggregated blocks. The precise arrangement is unclear, so present the shared pipeline rather than inventing a model-call graph.
+\item[Which named model produced 95\% success?]
+The paper does not clearly identify it or give a model-by-model results table.
+\item[Does 0.15 loss show the system is safe?]
+No. It is reported training loss with unspecified normalization. Token likelihood does not certify collision avoidance or generalization.
+\item[Does RRT guarantee the shortest path?]
+Ordinary RRT does not. A feasible sampled route is not a proof of a globally shortest route, and the paper does not establish such a proof.
+\item[Why is interpolation not enough?]
+It inserts positions on the existing segments. It cannot move a segment out of an obstacle, and a corner can still demand an instantaneous velocity change without a proper timing law.
+\item[Is the drone flying without GPS?]
+GPS denial motivates the work, but the reported experiment does not document a complete GPS-denied localization evaluation. Coordinates still need an estimated frame and pose.
+\item[What happens when the model or network fails?]
+The paper does not specify a complete failure policy. A validated conventional fallback or feasible hold/brake behavior is our proposed extension.
+\item[Is the clearance 2 m or 1.2 m?]
+Both values occur in different sections. State the inconsistency; do not choose one and present it as resolved.
+\item[Does ``dynamic'' mean all other tests were static?]
+No such inference is justified: Table I lists moving obstacles in all four rows.
+\item[What does ROS contribute?]
+It carries the published trajectory through a robotics software interface. It does not itself guarantee trajectory validity or implement a unique controller.
+\item[Could the model memorize the training maps?]
+That cannot be ruled out without dataset and split details. Evaluate on held-out layouts and distributions to test generalization.
+\item[Is the full architecture mathematically specified in the paper?]
+No. Our notes supply a labelled reconstruction of each computational stage and identify the quantities needed to implement it; they do not fill evidence gaps with invented author claims.
+\end{description}
+
+\section{Source audit and preparation checklist}
+\small
+\begin{longtable}{@{}p{.33\linewidth}p{.16\linewidth}p{.44\linewidth}@{}}
+\toprule Claim / teaching item & Source & Qualification\\\midrule\endhead
+GPS-denied motivation & pp. 1--3 & Motivation, not measured localization performance\\
+Input components & p. 4, Eq. (1) & Tuple notation is our reconstruction\\
+Architecture and ROS & p. 4, Fig. 3 & Exact schema and controller absent\\
+YOLOv8 and RGB/depth & pp. 4--5 & Geometry conversion is unspecified\\
+Named models and three examples & p. 4 & No per-model result attribution\\
+0.1 m interpolation & p. 4 & Densification, not proof of smooth dynamics\\
+2 m clearance & p. 4, Sec. III & Conflicts with 1.2 m on p. 5\\
+RRT and 1.2 m clearance & p. 5, Sec. IV & No shortest-path guarantee established\\
+105 epochs; loss near 0.15 at 65 & p. 5, Sec. IV & Training only; normalization not specified\\
+Success rates and times & p. 5, Table I & Counts, uncertainty and timing rules missing\\
+``Efficiency'' bar chart & p. 5, Fig. 4 & Same percentages; definition unclear\\
+Reinforcement learning & p. 5 & Authors' proposed future direction\\
+Pixel geometry, attention, CE derivation, segment test, timing/control & These notes & Generic mathematical reconstruction\\
+Controlled comparisons and validated fallback & These notes & Our proposed extensions\\\bottomrule
+\end{longtable}
+\normalsize
+Before presenting: open the nine-page slide PDF in presentation mode; keep these notes available; rehearse the endpoint-collision sketch; derive the three displayed equations; use the table's exact numbers; and keep the 2 m / 1.2 m inconsistency and missing model attribution ready for questions.
+
+\textbf{Source file:} {\scriptsize\nolinkurl{Goal-OrientedIntelligencePathPlanningforLLMsBasedDroneinAdversarialConditions1.pdf}}. Bibliographic details beyond the supplied title and author list are not asserted because the PDF contains a placeholder IEEE publication line rather than reliable venue metadata.
+\end{document}

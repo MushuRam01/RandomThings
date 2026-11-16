@@ -1,0 +1,1 @@
+I used ChatGPT/Codex extensively to help interpret the selected paper,build the  LaTeX Beamer slides, and prepare supporting mathematical explanations and speaking notes. AI also helped identify significant reporting gaps and suggest possible extensions. The presentation and accompanying notes were AI-assisted. 

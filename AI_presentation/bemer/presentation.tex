@@ -1,0 +1,253 @@
+\documentclass[aspectratio=169,11pt]{beamer}
+\geometry{paperwidth=192mm,paperheight=108mm}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,amsmath,amssymb,booktabs,tikz}
+\usetikzlibrary{arrows.meta,positioning,calc}
+\definecolor{navy}{HTML}{122B45}
+\definecolor{teal}{HTML}{007F83}
+\definecolor{muted}{HTML}{536579}
+\definecolor{paper}{HTML}{F4F7FA}
+\setbeamercolor{normal text}{fg=navy,bg=white}
+\setbeamercolor{frametitle}{fg=navy}
+\setbeamercolor{structure}{fg=teal}
+\setbeamercolor{block title}{fg=white,bg=teal}
+\setbeamercolor{block body}{fg=navy,bg=paper}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{itemize items}[circle]
+\setbeamertemplate{footline}{\hspace{5mm}\scriptsize Farooq et al.\ | Paper discussion\hfill\insertframenumber/5\hspace{5mm}\vspace{3mm}}
+\setbeamertemplate{frametitle}{\vspace{3mm}\insertframetitle\par\ifx\insertframesubtitle\empty\else{\small\color{teal}\insertframesubtitle\par}\fi\vspace{1mm}{\color{teal}\rule{\textwidth}{0.7pt}}}
+\newcommand{\source}[1]{\par\vspace{2mm}{\tiny\color{muted}Source: supplied paper, #1.}}
+\newcommand{\caution}[1]{\par\vspace{2mm}{\footnotesize\color{teal}\textbf{Reading the evidence.} #1}}
+\title{Goal-Oriented Intelligence Path Planning for LLMs Based Drone in Adversarial Conditions}
+\author{Aarush Ram Anandh}
+\date{}
+\begin{document}
+\begin{frame}[plain,noframenumbering]
+\vspace{5mm}
+{\small\color{teal}\textbf{PAPER PRESENTATION}\par}
+\vspace{5mm}
+{\LARGE\bfseries\color{navy}\inserttitle\par}
+\vspace{4mm}
+{\color{teal}\rule{.3\textwidth}{1.2pt}\par}
+\vspace{5mm}
+{\large\textbf{Presented by}\par}
+\vspace{2mm}
+{\Large\insertauthor\par}
+\vfill
+{\small\color{muted}Paper by Muhammad Sohail Farooq et al.\par}
+\vspace{4mm}
+\end{frame}
+\begin{frame}{1\quad Why use language models for drone navigation?}
+\small\textbf{Paper:} \inserttitle\par\normalsize
+\vspace{3mm}
+\begin{columns}[c]
+\begin{column}{.54\textwidth}
+\begin{itemize}
+\item Reach a destination safely in unfamiliar surroundings.
+\item Adapt when obstacles or conditions change.
+\item Use visual context and instructions to propose routes.
+\end{itemize}
+\begin{block}{The question for this talk}
+What useful role can a language model play in a drone navigation system?
+\end{block}
+\end{column}
+\begin{column}{.43\textwidth}
+\centering
+\begin{tikzpicture}[scale=.72,>=Latex]
+\fill[paper,rounded corners] (-.5,-.5) rectangle (6,4.6);
+\fill[navy!20] (2,0) rectangle (3,2.6);
+\fill[navy!20] (4,2.7) rectangle (5,4);
+\draw[teal,line width=2pt,->] (.4,.5)--(1.3,3.2)--(3.5,3.4)--(4,1.5)--(5.5,1);
+\foreach \x/\y in {0/0,0/.5,.5/0,.5/.5} {\draw[navy,thick] (\x,\y) circle (.17);}
+\draw[navy,thick] (0,0)--(.5,.5) (0,.5)--(.5,0);
+\fill[teal] (5.5,1) circle (.14);
+\node[below,font=\small] at (.25,-.15) {Drone};
+\node[below,font=\small] at (5.3,.8) {Goal};
+\node[font=\small,rotate=90] at (2.5,1.3) {Obstacle};
+\end{tikzpicture}
+\end{column}
+\end{columns}
+\caution{GPS-denied navigation is a motivation; the reported evaluation is simulated obstacle navigation.}
+\source{pp. 1, 4--5, Sections I, III--IV}
+\end{frame}
+
+\begin{frame}{2\quad Background: perception, language, and planning}
+\small
+\renewcommand{\arraystretch}{1.35}
+\begin{tabular}{@{}p{.15\textwidth}p{.35\textwidth}p{.43\textwidth}@{}}
+\toprule
+\textbf{Component} & \textbf{What it does} & \textbf{Role in the paper}\\\midrule
+YOLOv8 & Detects objects in images & Supplies visible obstacle information\\
+LLM & Models token sequences & Interprets instructions; generates structured outputs\\
+VLM & Processes images with text & Proposes routes from maps and instructions\\
+RRT & Searches free space & Generates example waypoint routes\\
+Flight controller & Tracks a trajectory & Executes the processed route\\\bottomrule
+\end{tabular}\par
+\vspace{3mm}
+\textbf{Named models:} Gemini 2, ChatGPT-4, Claude 3.5, Grok 3.\\
+{\footnotesize No separate model results or clear identity for the final reported numbers.}
+\caution{An image detection is not a 3D obstacle position: depth, calibration, and coordinate transforms are also needed.}
+\source{pp. 4--5, Sections III--IV; paper spells Grok as ``Gork'' in Section III}
+\end{frame}
+
+\begin{frame}{3\quad Philosophy and operating constraints}
+\begin{block}{Division of labour}
+Learned perception and planning + conventional trajectory processing and flight control.
+\end{block}
+\begin{columns}[T]
+\begin{column}{.43\textwidth}
+\textbf{Intended roles}
+\begin{enumerate}
+\item Perception: identify surroundings.
+\item Planning: propose waypoints.
+\item Execution: follow a trajectory.
+\end{enumerate}
+\vspace{2mm}
+\small Examples teach output patterns; visual context describes the current scene.
+\end{column}
+\begin{column}{.54\textwidth}
+\textbf{Operating assumptions}
+\small
+\begin{itemize}
+\item User supplies start and goal positions.
+\item Observations support obstacle geometry.
+\item Every route segment needs clearance.
+\item Moving obstacles need timely replanning.
+\item Remote inference needs connectivity and low delay.
+\end{itemize}
+\end{column}
+\end{columns}
+\caution{Learned predictions need geometric validation. Reliable replanning frequency and end-to-end latency are not established.}
+\source{pp. 4--5, Sections III--IV}
+\end{frame}
+
+\begin{frame}{4\quad Architecture: from observations to flight}
+\framesubtitle{Optional --- if time permits}
+\only<1>{
+\begin{columns}[c]
+\begin{column}{.73\textwidth}
+\includegraphics[width=\linewidth,height=.72\textheight,keepaspectratio,trim=45 399 46 69,clip]{assets/paper-page-4.pdf}
+\end{column}
+\begin{column}{.25\textwidth}
+\small
+\textbf{Read Figure 3 in order}
+\begin{enumerate}
+\item Prompt + camera
+\item YOLOv8 context
+\item Remote model
+\item Parse + refine
+\item ROS + controller
+\end{enumerate}
+\footnotesize The exact LLM/VLM arrangement is underspecified.
+\end{column}
+\end{columns}
+\source{p. 4, Figure 3 (original figure) and Section III}}
+\only<2>{
+\textbf{A. Define the planning task}\hfill{\small Mathematical reconstruction}
+\[
+W=(w_0,\ldots,w_K),\qquad w_0=s,\quad w_K=g,
+\qquad L(W)=\sum_{i=0}^{K-1}\|w_{i+1}-w_i\|_2.
+\]
+\begin{columns}[c]
+\begin{column}{.53\textwidth}
+\begin{tikzpicture}[scale=.8]
+\fill[navy!20] (2,-.6) rectangle (3,1.5);
+\draw[red!75!black,thick] (.3,.3)--(4.7,.3);
+\draw[teal,thick] (.3,.3)--(1.5,2)--(3.5,2)--(4.7,.3);
+\fill (.3,.3) circle (.07) node[below] {$s$};
+\fill (4.7,.3) circle (.07) node[below] {$g$};
+\node[font=\small] at (2.5,.8) {Obstacle};
+\node[font=\small,text=teal] at (2.5,2.4) {Validate entire segments};
+\end{tikzpicture}
+\end{column}
+\begin{column}{.44\textwidth}
+\small A short path matters only if it is safe.
+\[
+\operatorname{dist}([w_i,w_{i+1}],\mathcal O)\geq r+\delta
+\]
+$r$: drone radius; $\delta$: extra margin.\\[2mm]
+Safe endpoints can enclose an unsafe segment.
+\end{column}
+\end{columns}
+\caution{The paper does not explicitly optimize this route-length objective or specify the collision-checking algorithm.}
+\source{pp. 4--5, reconstructed from the navigation task}}
+\only<3>{
+\textbf{B. Explain the learned planner}\hfill{\small Mathematical reconstruction}
+\[
+C=(s,g,V,I),\qquad p_\theta(W\mid C)
+\]
+\small $V$: visual context; $I$: instructions; $\theta$: learned parameters.
+\begin{block}{Learning a target route encoded as tokens}
+\[
+\mathcal L_{\mathrm{CE}}=-\sum_j\log p_\theta(y_j^*\mid y_{<j}^*,C).
+\]
+Assign higher probability to the target output sequence.
+\end{block}
+\vspace{-2mm}
+\begin{itemize}
+\item RRT-generated waypoints are the apparent supervision source.
+\item Three visual examples are reported for few-shot prompting.
+\item Fine-tuning: 105 epochs; training loss $\approx0.15$ near epoch 65.
+\end{itemize}
+\caution{Matching target tokens does not directly optimize safety or length. Prompting and fine-tuning are described, but their exact relationship is unclear.}
+\source{pp. 4--5, Sections III--IV; loss equation is an explanatory reconstruction}}
+\only<4>{
+\textbf{C. Process the proposed route}\hfill{\small Interpolation reconstruction}
+\[
+q(\alpha)=(1-\alpha)w_i+\alpha w_{i+1},\qquad 0\leq\alpha\leq1.
+\]
+\begin{center}
+\begin{tikzpicture}[>=Latex]
+\draw[teal,thick,->] (0,0)--(10,0);
+\foreach \x in {0,1,...,9} {\fill[teal] (\x,0) circle (.045);}
+\fill[navy] (0,0) circle (.09) node[below=3mm] {$w_i$};
+\fill[navy] (9,0) circle (.09) node[below=3mm] {$w_{i+1}$};
+\node[above=3mm] at (4.5,0) {Insert intermediate positions along each segment};
+\end{tikzpicture}
+\end{center}
+\vspace{2mm}
+\textbf{Reported pipeline:} response handler $\to$ waypoint parser $\to$ path refinement $\to$ trajectory via ROS $\to$ motion controller.
+\begin{itemize}
+\item Reported interpolation spacing: $0.1\,\mathrm m$.
+\item A geometric route still needs timing and feasible control commands.
+\end{itemize}
+\caution{More points do not remove collisions or guarantee physically feasible turns. The paper does not specify the controller or timing law.}
+\source{p. 4, Figure 3 and Section III}}
+\end{frame}
+
+\begin{frame}{5\quad Results, limitations, and our extensions}
+\small
+\begin{columns}[T]
+\begin{column}{.43\textwidth}
+\textbf{Reported simulation results}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{@{}lrr@{}}
+\toprule Environment & Success & Time\\\midrule
+Simple & 95\% & 65.7 s\\
+Moderate & 92\% & 65.4 s\\
+Complex & 91.5\% & 69.2 s\\
+Dynamic & 89\% & 72.0 s\\\bottomrule
+\end{tabular}\par
+\vspace{2mm}
+\footnotesize Figure 4 also calls these percentages ``efficiency''; no separate efficiency definition is clear.\\[2mm]
+Clearance conflicts: 2 m vs.\ 1.2 m.\\
+RL is an author-proposed future direction.
+\end{column}
+\begin{column}{.54\textwidth}
+\textbf{Limitation $\longrightarrow$ our proposed extension}
+\begin{itemize}
+\item No controlled LLM comparison\\
+{\color{teal}Compare conventional, LLM, and hybrid planners on identical maps.}
+\item No demonstrated route safety guarantee\\
+{\color{teal}Validate every segment; use a conventional fallback.}
+\item Missing trials, model identity, and timing\\
+{\color{teal}Report configuration, repeated trials, uncertainty, and planning latency.}
+\end{itemize}
+\end{column}
+\end{columns}
+\begin{block}{Takeaway}
+A plausible integration; the experiments do not establish the LLM's added value beyond conventional planning.
+\end{block}
+\source{pp. 4--6, Sections III--V, Figure 4 and Table I; extensions are ours}
+\end{frame}
+\end{document}
