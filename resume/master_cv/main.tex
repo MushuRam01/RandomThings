@@ -53,14 +53,15 @@ B.Sc. (Hons.) Mathematics and Computer Science\\[2pt]
   \item Built an image-processing pipeline that generated \textbf{20,000+} training inputs for lab use. \href{https://github.com/MushuRam01/CDR-Decomposition}{[GitHub]}
 \end{cvitems}
 
-% Pipeline scope: pipeline.pdf; approximately 70% sensitivity is the user-reported result, not tabulated in that PDF.
+% pipeline.pdf documents the evaluation design. The HRV/sleep finding, manuscript status,
+% and approximate same-day detection sensitivity are user-reported.
 \entry{Koita Centre for Digital Health, Ashoka University}{Research Intern (part-time)}{May 2026--Present}
 \begin{cvitems}
-  \item Contributed to a wearable-data pipeline achieving approximately \textbf{70\% sensitivity (recall)} for \textbf{asthma exacerbation detection} in study evaluation.
-  \item Developed patient-day preprocessing for \textbf{191 patients and 15,691 patient-days}, processing \textbf{12.1 million heart-rate and 736,000 HRV readings} alongside sleep, temperature and activity data.
-  \item Implemented HR/HRV smoothing, residual extraction, change-point features and windowed aggregation for \textbf{XGBoost, CatBoost, RNN and LSTM} classifiers, with 1--7-day input-window ablations.
-  \item Implemented \textbf{patient-wise 80:20 train/test evaluation across five seeds} and patient-bootstrap confidence intervals, keeping same-day detection separate from future-onset prediction.
-  \item Built experimental routes for frozen \textbf{Timestral, TimesFM and Chronos-2} forecast-surprise features and \textbf{MOMENT/MantisV2} embeddings; these routes were implemented but not yet run in the reported cohort evaluation.
+  \item Developed a wearable-data pipeline to predict \textbf{asthma exacerbation onset} using heart rate variability (HRV) and other wearable signals from \textbf{191 patients and 15,691 patient-days}, including 12.1 million heart-rate and 736,000 HRV readings.
+  \item Helped identify patterns linking \textbf{HRV and sleep} in participants with and without asthma. Manuscript in preparation.
+  \item Benchmarked \textbf{10 smoothing and denoising methods} for HR/HRV using criteria including peak preservation and signal roughness. Built residual and change-point features and compared 1--7-day input windows.
+  \item Built custom time-series model architectures and encoders alongside XGBoost, CatBoost, RNN and LSTM baselines. Integrated experimental forecast-error features and frozen \textbf{MOMENT/MantisV2} embeddings.
+  \item Built benchmark matrices with confusion counts, AUROC, sensitivity and calibration metrics using patient-level splits and bootstrap confidence intervals. Same-day detection reached approximately \textbf{70\% sensitivity} in study evaluation.
 \end{cvitems}
 
 \section{PUBLICATION}
@@ -87,35 +88,31 @@ Colour-preserving methods for latent diffusion; \href{https://arxiv.org/abs/2601
 
 \newpage
 \section{PROJECTS}
-% Project sources reviewed on 11 Nov 2026: the linked public repositories and additional_info.pdf.
-% Confirm MEIKURAL / IML / RL start dates and individual contributions before tailoring applications.
-% User confirms MEIKURAL and RL are ongoing; unknown start dates are omitted.
-\entry{MEIKURAL: Hindustani Raag Recognition}{Audio Classification / Signal Processing \quad \href{https://github.com/MushuRam01/MEIKURAL}{[GitHub]}}{Ongoing}
+% MEIKURAL V4 scope: AI_system_v4/docs/evaluation.md and pretrained_encoders.md.
+\entry{MEIKURAL: Hindustani Raag Analysis}{Audio Representation Learning / Signal Processing \quad \href{https://github.com/MushuRam01/MEIKURAL}{[GitHub]}}{Ongoing}
 \begin{cvitems}
-  \item Developing a \textbf{Python/PyTorch} pipeline to classify \textbf{seven Hindustani raags} from audio, using recordings from the Saraga Hindustani dataset.
-  \item Implemented resampling, RMS normalisation, overlapping \textbf{30-second windows}, STFT feature extraction and CNN classification; explored per-window tonic alignment, full-recording tonic alignment and native-frequency spectrogram representations.
-  \item Trained a native-STFT CNN on \textbf{3,471 audio windows} over 30 CUDA epochs; built interactive clip inference, prediction timelines and recording-level and window-level confusion-matrix reports.
+  \item Built a local audio-analysis studio in \textbf{Python/PyTorch} for exploring Hindustani raag candidates using tonic-relative STFT CNNs and frozen \textbf{CultureMERT} and \textbf{MuQ} encoders.
+  \item Indexed \textbf{1,450 reference assets across 61 raag concepts} per pretrained encoder for passage- and recording-level similarity search, with \textbf{136 separate development assets} kept out of the reference indexes.
+  \item Integrated local \textbf{Qwen3-VL-4B} with pitch, spectrogram, embedding-retrieval and textbook lookup tools to generate reports with evidence citations. Built batch evaluation for retrieval, classifier and model-assisted baselines.
 \end{cvitems}
 
-% Team project: report/report.tex names Aarush Ram Anandh and Tanush Seal.
-% No performance or leakage-prevention claims: reported metrics are not independently verified,
-% and build_features.py includes current-month target values in derived features.
+% The 13 May 2026 v3.1 report, Table 2, supplies the holdout RMSE values.
+% v3.1 build_features.py includes current-month target returns in derived features.
 % End date uses latest commit per user: 55e4aeda23f232d338e771a61f860c14fbfb8b79, 13 May 2026.
 \entry{Monthly Equity Return Prediction}{Introduction to Machine Learning Coursework / Team Project \quad \href{https://github.com/MushuRam01/IML_project}{[GitHub]}}{Completed May 2026}
 \begin{cvitems}
   \item Collaborated with \textbf{Tanush Seal} on a company-month financial forecasting pipeline combining a \textbf{CatBoost} baseline with residual-correction models.
   \item Engineered lagged features, rolling statistics, momentum and volatility measures, categorical features and missingness indicators for financial panel data.
   \item Compared \textbf{seven residual approaches}: Gaussian HMM, Transformer, MLP, CNN, Ridge, Elastic Net and CatBoost; developed chronological evaluation splits, company-level error diagnostics and prediction dashboards.
+  \item In a retrospective coursework benchmark using same-month return features, Gaussian HMM residual correction lowered holdout RMSE from \textbf{0.2287 to 0.2236} across four held-out companies.
 \end{cvitems}
 
-% User confirms this is ongoing RL coursework with one teammate; individual ownership is unconfirmed.
-% PPO results are scoped to results.md; DQN has separate code and run artifacts.
-\entry{Reinforcement Learning for Pokemon Battles}{Reinforcement Learning Coursework / Two-Person Team \quad \href{https://github.com/Kabir1607/RL_MidSem_Kabir_Aarush}{[GitHub]}}{Ongoing}
+% Individual PPO work: RL_Endsem/run_aarush.md. Team pilot metrics: Poke_RL_Endsem_presentation.pdf, slides 19--22.
+\entry{Reinforcement Learning for Pok\'emon Battles}{Reinforcement Learning Coursework \quad \href{https://github.com/Kabir1607/RL_MidSem_Kabir_Aarush}{[Midterm GitHub]} \quad \href{https://github.com/Kabir1607/RL_Endsem}{[Final GitHub]}}{Monsoon 2026}
 \begin{cvitems}
-  \item Collaborating on a controlled study of move-outcome variability and agent learning in \textbf{4v4 Pokemon Showdown battles}, comparing low- and high-variance move sets.
-  \item Co-developed a shared \textbf{Gymnasium/poke-env} environment with \textbf{763 observation features}, legality masks over 26 actions and potential-based reward shaping, with \textbf{MaskablePPO} and masked \textbf{DQN} agents.
-  \item Evaluated PPO across \textbf{two team variants and five seeds per variant}, with 200,000 decision steps per run; recorded final win rates of \textbf{99.7--100\%} over 1,020 battles per run against the fixed heuristic opponent across three opponent teams.
-  \item Analysed learning curves, convergence, Wilson confidence intervals and exact permutation tests; found no statistically significant learning-speed difference between team variants in the tested setup.
+  \item Co-developed a \textbf{Gymnasium/poke-env} environment for 4v4 singles with 763 observation features and 26 masked actions. MaskablePPO achieved \textbf{99.7--100\%} over 1,020 final battles per run against a fixed heuristic. Across five seeds per move set, learning speed did not differ significantly.
+  \item Implemented a configurable \textbf{Transformer PPO} training pipeline for VGC doubles, with joint action masking, parallel rollouts, throughput benchmarks and checkpoint evaluation.
+  \item In the three-person final project, compared PPO and two Double DQN replay variants from a shared \textbf{VGC-Bench behaviour-cloning checkpoint}. The single-seed PPO pilot (50,000 decisions per run) raised win rates from \textbf{45.8\% to 62.0\%} where Perish Trap was favoured and \textbf{26.4\% to 38.8\%} where it was countered, over 500 held-out battles per condition.
 \end{cvitems}
 
 % End date uses latest commit per user: ea539f4388e2be670eb3c7b0ca8a4cdd6868f9bb, 26 Jan 2026 (UTC).
