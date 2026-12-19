@@ -1,0 +1,106 @@
+\documentclass[10pt,a4paper]{article}
+
+\usepackage[top=0.44in,bottom=0.44in,left=0.53in,right=0.53in]{geometry}
+\usepackage{times}
+\usepackage{enumitem}
+\usepackage{graphicx}
+\usepackage{hyperref}
+\usepackage{titlesec}
+\usepackage{microtype}
+
+\pagestyle{empty}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0pt}
+\linespread{1.00}
+\hypersetup{hidelinks,breaklinks=true}
+
+\titleformat{\section}{\bfseries\normalsize}{}{0pt}{}[\titlerule]
+\titlespacing*{\section}{0pt}{6pt}{3pt}
+
+\newcommand{\entry}[3]{%
+  \noindent\textbf{#1}\hfill\textbf{#3}\\[-1pt]
+  \textit{#2}\par
+}
+
+\newenvironment{cvitems}{%
+  \begin{itemize}[leftmargin=1.15em,label=\textbullet,itemsep=1pt,topsep=2pt,parsep=0pt,partopsep=0pt]
+}{\end{itemize}}
+
+\begin{document}
+
+\begin{minipage}[c]{0.81\textwidth}
+  {\LARGE\bfseries Aarush Ram Anandh}\par\vspace{3pt}
+  B.Sc. (Hons.) Mathematics \& Computer Science \quad|\quad Ashoka University\par\vspace{2pt}
+  \href{mailto:aarush.anandh_ug2024@ashoka.edu.in}{aarush.anandh\_ug2024@ashoka.edu.in}
+  \quad|\quad +91 9659786783\par\vspace{2pt}
+  \href{https://github.com/MushuRam01}{github.com/MushuRam01}
+  \quad|\quad
+  \href{https://www.linkedin.com/in/aarush-ram-anandh/}{linkedin.com/in/aarush-ram-anandh}
+\end{minipage}\hfill
+\begin{minipage}[c]{0.14\textwidth}
+  \raggedleft\includegraphics[width=0.88\linewidth]{../master_cv/logo.png}
+\end{minipage}
+
+\section{EXECUTIVE SUMMARY}
+Mathematics and Computer Science undergraduate combining mathematical rigour with end-to-end ML engineering. Focused on solving complex problems through explainable systems, controlled experiments and task-relevant metrics.
+
+\section{INTERNSHIP EXPERIENCE}
+
+\entry{Constrained Image-Synthesis Lab, Ashoka University}{Research Fellow}{Sep 2025--Present}
+\begin{cvitems}
+  \item Improved latent diffusion colour fidelity through inference-time loss guidance, achieving $\Delta E_{00}<1$ and approximately \textbf{4$\times$ better colour accuracy} than evaluated open-source baselines. \href{https://arxiv.org/abs/2601.17259}{[arXiv]}
+  \item Developing \textbf{Controlled Generalised Sliced Wasserstein (CGSW)} for controllable optimal transport through control-conditioned probes, projections and slice aggregation. Paper submitted to JMLR.
+  \item Studying CGSW metricity, admissibility, stability, minimality and optimal probes through mathematical analysis, \textbf{C++} implementation and machine-verified proofs in \textbf{Lean}.
+  \item Automated training-data preparation by extracting structural vectors from packaging artwork, generating \textbf{20,000+ inputs}. \href{https://github.com/MushuRam01/CDR-Decomposition}{[GitHub]}
+\end{cvitems}
+
+\entry{Koita Centre for Digital Health, Ashoka University}{Research Intern (part-time)}{May 2026--Present}
+\begin{cvitems}
+  \item Built a pipeline for \textbf{asthma exacerbation onset prediction} from wearable HRV, heart rate and other signals across \textbf{191 patients and 15,691 patient-days}, processing 12.1 million heart-rate and 736,000 HRV readings.
+  \item Helped identify \textbf{HRV--sleep patterns} in participants with and without asthma. Manuscript in preparation.
+  \item Benchmarked \textbf{10 HR/HRV smoothing and denoising methods} on peak preservation and roughness, extracting residual and change-point features and comparing 1--7-day windows.
+  \item Developed temporal representations using custom architectures and encoders, frozen \textbf{MOMENT/MantisV2} embeddings and experimental forecast-error features, alongside XGBoost, CatBoost, RNN and LSTM baselines.
+  \item Assessed detection and onset prediction with patient-level splits, bootstrap intervals and AUROC, confusion and calibration metrics. Same-day detection reached approximately \textbf{70\% sensitivity}.
+\end{cvitems}
+
+\entry{Avartan Labs}{Product Engineering / Machine Learning Intern}{May--Jul 2026}
+\begin{cvitems}
+  \item Improved rare-class recognition in an \textbf{RT-DETR} detection, classification and tracking pipeline for 18 waste-material classes, raising correct detection from \textbf{40\% to 80\%}.
+  \item Investigated class imbalance via focal loss, logit adjustment, class thresholds, fine-tuning and crop-based error analysis.
+  \item Explored segregation of visually similar plastics via \textbf{NIR sensing}, procuring components and running preliminary tests.
+\end{cvitems}
+
+\entry{Lodha Genius Programme, Ashoka University}{Teaching Assistant}{Jun--Dec 2025}
+\begin{cvitems}
+  \item Supported STEM teaching for \textbf{200+ students across four courses} in physics, mathematics and computer science, assisting instructors from IUCAA, Ashoka's entrepreneurship centre, Hokkaido University and Curiosity Gym (June--July).
+  \item Supported an IoT cohort through ongoing teaching assistance in the Extended Learning Programme (July--December).
+\end{cvitems}
+
+\entry{Yulu Bikes}{Research / Engineering Project}{Apr--May 2023}
+\begin{cvitems}
+  \item Evaluated EV performance under varying parameters and operating conditions through \textbf{MATLAB/Simulink} modelling.
+\end{cvitems}
+
+\section{SELECTED PROJECTS}
+
+\textbf{MEIKURAL: Hindustani Raag Analysis} \quad \href{https://github.com/MushuRam01/MEIKURAL}{[GitHub]} \hfill \textbf{Ongoing}\par
+Built a system for evidence-based raag analysis using CultureMERT/MuQ embeddings and Qwen3-VL-4B tool-assisted reporting, indexing \textbf{1,450 reference assets across 61 raag concepts} per encoder.\par
+
+\textbf{Reinforcement Learning for Pok\'emon Battles} \quad
+\href{https://github.com/Kabir1607/RL_MidSem_Kabir_Aarush}{[Midterm]} \quad
+\href{https://github.com/Kabir1607/RL_Endsem}{[Final]} \hfill \textbf{Monsoon 2026}\par
+Addressed delayed-reward strategy learning in VGC doubles with a Transformer PPO training pipeline. In a single-seed team pilot, held-out win rates rose from \textbf{45.8\% to 62.0\%} and \textbf{26.4\% to 38.8\%} across two opponent settings.\par
+
+\textbf{Monthly Equity Return Prediction} \quad \href{https://github.com/MushuRam01/IML_project}{[GitHub]} \hfill \textbf{May 2026}\par
+Addressed equity return modelling errors by comparing seven residual correctors for CatBoost. HMM correction lowered holdout RMSE from \textbf{0.2287 to 0.2236} in a retrospective benchmark using same-month return features.\par
+
+\section{PUBLICATION}
+\textbf{Inference-Time Loss-Guided Colour Preservation in Diffusion Sampling} \quad \href{https://arxiv.org/abs/2601.17259}{[arXiv:2601.17259]} \hfill \textbf{2026}
+
+\section{TECHNICAL SKILLS}
+\textbf{Programming:} Python, C++, C, OCaml, Bash \quad
+\textbf{ML:} PyTorch, Diffusers, TensorFlow \quad \textbf{Formal methods:} Lean\\[2pt]
+\textbf{Research:} Optimal transport, diffusion, vision, time series \quad
+\textbf{Scientific computing:} MATLAB/Simulink, OpenFOAM
+
+\end{document}
